@@ -1,0 +1,100 @@
+# TF3 - Steam Deck settings (runs under Proton). Flat "name = value" cvars, see README.md.
+# Game data (TF3\) and saves (userdata\) are found automatically next to foobar.exe.
+
+gpu_plugin = "xenos"
+
+# GPU emulation (same tuning as the Windows build)
+render_target_path_d3d12 = "rtv"
+async_shader_compilation = true
+d3d12_readback_resolve = false
+gpu_allow_invalid_fetch_constants = true
+
+# Display: Deck screen is 1280x800 (16:10). tf3_16_10 = true makes the game itself render 1280x800
+# (full screen, nothing stretched); false = the original 16:9 picture with thin black bars.
+fullscreen = true
+vsync = true
+present_letterbox = true
+tf3_16_10 = true
+
+# Frame rate (also in the F4 overlay -> TF3). The game itself renders at this rate. The Deck's
+# "Framerate limit" is invisible to the game and does NOT save power (the game would still render
+# every frame and the Deck would only show some of them -> uneven frame times), so keep it OFF.
+#   0  - follow the screen's refresh rate. Under Proton the game only sees the panel's MAXIMUM
+#        (OLED: 90 Hz -> 45 FPS), not the "Refresh rate" chosen in Quick Access -> Performance.
+#   60 - set the Deck's refresh rate to 60 Hz. Smoothest, most power.
+#   45 - with the refresh rate at 90 or 45 Hz.
+#   30 - the original console frame rate: least power/heat, longest battery, steadiest.
+tf3_fps = 0
+# true: when a scene is too heavy for the target (45 or 60), run at an even 30 instead of an
+# uneven 25-40, and go back up once the scene is light again.
+tf3_fps_adaptive = true
+# false = free pacing: a late frame is shown at once (no drop to half the rate in heavy scenes);
+# true = every frame waits for a guest vblank (60 -> 30, 45 -> 22.5 when a frame is late).
+tf3_vblank_lock = false
+# Sleep instead of spinning while the game waits for the GPU (frees CPU power for the GPU).
+tf3_wait_backoff = true
+# Proton: precise short sleeps instead of yield loops (GPU waits, the runtime's timer thread).
+tf3_wine_cpu_fixes = true
+# Gamepad backend. "xinput": no polling; "sdl" wakes the game every 3 ms to poll the pad, which
+# costs a lot of CPU under Proton. Switch back to "sdl" if the Deck's buttons do not work.
+input_backend = "xinput"
+# Diagnostics: every 10 s the log in logs\ gets "TF3 cpu:" (CPU per thread) and "TF3 calls/s:"
+# (sleep/yield/wait calls per second). Threads above tf3_perf_hot_threshold % are also sampled
+# ("TF3 hot", briefly pauses them) - 200 = never. Off for normal play (it hooks system calls to
+# count them and wakes up every 10 s); turn on only for a diagnostic run.
+tf3_perf_log = false
+tf3_perf_hot_threshold = 200
+# Frames the GPU may lag behind (1-3). 2 = one frame less input lag than the default 3;
+# 1 = least lag, but on the Deck it costs a lot of FPS (the GPU idles and clocks down).
+tf3_gpu_queued_frames = 2
+# Real occlusion results: the sun's lens flare no longer shines through rock all the time (a short
+# flash for one frame still happens now and then). false = the old behaviour.
+tf3_real_occlusion = true
+
+# Controls: the Deck's own buttons/sticks reach the game as an Xbox controller (Steam Input,
+# "Gamepad" layout). A USB/Bluetooth keyboard + mouse works at the same time:
+# Keyboard + mouse controls for TF3, modelled on Transformers: Fall of Cybertron (PC).
+# The PS4/Xbox gamepad keeps working at the same time (both feed player 1).
+#
+#   W A S D      move                 Mouse        camera / aim
+#   LMB          fire (RT)            RMB          aim / zoom, hold = vehicle mode (LT)
+#   F            transform (LS click) MMB or V     melee (RS click)
+#   Space        jump (A)             E or R       interact / reload (X)
+#   Q            ability 1 / lock-on (LB)
+#   CapsLock, Z  ability 2 / boost (RB)   (Shift/Ctrl/Alt can't be bound in this runtime)
+#   G            grenade (B)          X            switch weapon (Y)
+#   T or Tab     objectives (Back)    Esc, Enter   pause / menu (Start)
+#   1 2 3 4      d-pad up/right/down/left
+#   Backspace    back in menus (B)
+# Reserved by the runtime: F3 debug, F4 settings, F7 achievements, ` console.
+# Alt+Tab releases the mouse.
+
+# Off by default on the Deck: the keyboard/mouse driver also wakes the UI thread on every pad poll.
+mnk_mode = false
+mnk_mouse = false
+mnk_sensitivity = 1.5
+keybind_lstick_up = "W"
+keybind_lstick_down = "S"
+keybind_lstick_left = "A"
+keybind_lstick_right = "D"
+keybind_rstick_up = "Up"
+keybind_rstick_down = "Down"
+keybind_rstick_left = "Left"
+keybind_rstick_right = "Right"
+keybind_right_trigger = "LMB"
+keybind_left_trigger = "RMB"
+keybind_rstick_press = "MMB,V"
+keybind_lstick_press = "F"
+keybind_a = "Space"
+keybind_x = "E,R"
+keybind_left_shoulder = "Q"
+keybind_right_shoulder = "CapsLock,Z"
+keybind_b = "G,Backspace"
+keybind_y = "X"
+keybind_back = "T,Tab"
+keybind_start = "Escape,Return"
+keybind_dpad_up = "1"
+keybind_dpad_right = "2"
+keybind_dpad_down = "3"
+keybind_dpad_left = "4"
+keybind_guide = ""
