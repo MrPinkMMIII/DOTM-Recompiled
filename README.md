@@ -26,7 +26,7 @@ The script compiles the launcher, compute shaders and GPU plugin, generates C++ 
 ## Run
 
 1. Put `foobar.exe`, `TF3Launcher.exe`, `rexruntime.dll`, `rexgpu-xenos.dll` and `foobar.toml` from `foobar_deck/out/` in a new local folder. Keep your original game directory named `TF3` in that folder, next to the executable. The build script leaves your game files where they are.
-2. Run `TF3Launcher.exe`. The launcher works without the optional menu art and fonts. The included configuration uses 16:10. Select 16:9 for the original aspect ratio.
+2. Run `TF3Launcher.exe`. Use **Launcher language** to switch between English and Russian. The choice applies immediately and is saved in `TF3Launcher.ini` beside the launcher. The launcher works without the optional menu art and fonts. The included configuration uses 16:10. Select 16:9 for the original aspect ratio.
 3. On Steam Deck, transfer that local folder, add the launcher as a non-Steam game and enable Proton. Keep the working directory set to the folder containing the launcher. Back up your local userdata before switching builds.
 
 ## Development notes

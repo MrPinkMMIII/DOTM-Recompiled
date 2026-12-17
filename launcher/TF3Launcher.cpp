@@ -35,17 +35,42 @@ namespace fs = std::filesystem;
 namespace {
 
 // ---------------------------------------------------------------------------------------------
+// Launcher strings use the current language at draw time.
+bool g_english = true;
+
+const wchar_t* Tr(const wchar_t* russian, const wchar_t* english) {
+  return g_english ? english : russian;
+}
+
+struct LocalizedText {
+  const wchar_t* russian;
+  const wchar_t* english = nullptr;
+
+  LocalizedText(const wchar_t* russian, const wchar_t* english = nullptr)
+      : russian(russian), english(english) {}
+
+  const wchar_t* Get() const { return Tr(russian, english ? english : russian); }
+};
+
+constexpr char kLauncherLanguageKey[] = "launcher_language";
+constexpr int kRussian = 0, kEnglish = 1;
+
+const wchar_t* LauncherTitle() {
+  return Tr(L"Transformers: Dark of the Moon — запуск",
+            L"Transformers: Dark of the Moon — Launcher");
+}
+
 // Main page settings
 
 struct Option {
-  const wchar_t* text;
+  LocalizedText text;
   const char* value;   // TOML value as written to the file
   const char* value2;  // value of Setting::key2 (nullptr = same as value)
 };
 
 struct Setting {
-  const wchar_t* label;
-  const wchar_t* hint;
+  LocalizedText label;
+  LocalizedText hint;
   const char* key;   // foobar.toml key; nullptr = GPU preference (registry) or page link
   const char* key2;  // second key set by the same choice (nullptr = none)
   std::vector<Option> options;  // empty = link to the keyboard page
@@ -55,60 +80,64 @@ struct Setting {
 };
 
 std::vector<Setting> g_settings = {
-    {L"Экран", L"Полный экран или окно (в окне удобно держать рядом другие программы).",
+    {{L"Язык лаунчера", L"Launcher language"},
+     {L"Язык интерфейса сохраняется сразу.", L"The launcher language is saved immediately."},
+     kLauncherLanguageKey, nullptr, {{L"Русский", "ru"}, {L"English", "en"}}, kEnglish},
+    {{L"Экран", L"Display"}, {L"Полный экран или окно (в окне удобно держать рядом другие программы).", L"Choose fullscreen or windowed mode."},
      "fullscreen", nullptr,
-     {{L"Полный экран", "true"}, {L"Окно", "false"}}, 0},
-    {L"Частота кадров",
-     L"Ровно идёт частота, на которую делится частота экрана: 90 Гц — 30/45/90, 60 Гц — 30/60, 120 Гц "
-     L"— 30/60/120. «В тяжёлых сценах 30»: если игра не успевает, ровные 30. Лимит кадров Дека выключи.",
+     {{{L"Полный экран", L"Fullscreen"}, "true"}, {{L"Окно", L"Windowed"}, "false"}}, 0},
+    {{L"Частота кадров", L"Frame rate"},
+     {L"Ровно идёт частота, на которую делится частота экрана: 90 Гц — 30/45/90, 60 Гц — 30/60, 120 Гц "
+     L"— 30/60/120. «В тяжёлых сценах 30»: если игра не успевает, ровные 30. Лимит кадров Дека выключи.", L"Choose a rate that divides your refresh rate. The adaptive option targets 60 FPS and drops to 30 FPS in demanding scenes. Disable the Steam Deck frame limiter."},
      "tf3_fps", "tf3_fps_adaptive",
-     {{L"30 FPS (как на консоли)", "30", "false"}, {L"45 FPS", "45", "false"},
-      {L"60 FPS", "60", "false"}, {L"60 FPS, в тяжёлых сценах 30", "60", "true"},
+     {{{L"30 FPS (как на консоли)", L"30 FPS (console)"}, "30", "false"}, {L"45 FPS", "45", "false"},
+      {L"60 FPS", "60", "false"}, {{L"60 FPS, в тяжёлых сценах 30", L"60 FPS, 30 in demanding scenes"}, "60", "true"},
       {L"90 FPS", "90", "false"}, {L"120 FPS", "120", "false"}},
      2},
-    {L"Разрешение рендера",
-     L"Больше — чётче, но тяжелее для видеокарты. 1600×900 и 1920×1080: 3D-мир в этом разрешении, "
-     L"меню — 2560×1440 (эмулятор умеет только целые 2x/3x). 0.5x — для слабых: 3D вдвое меньше.",
+    {{L"Разрешение рендера", L"Render resolution"},
+     {L"Больше — чётче, но тяжелее для видеокарты. 1600×900 и 1920×1080: 3D-мир в этом разрешении, "
+     L"меню — 2560×1440 (эмулятор умеет только целые 2x/3x). 0.5x — для слабых: 3D вдвое меньше.", L"Higher settings sharpen the image and cost more GPU time. The 900p and 1080p presets render the menu at 2560×1440. At 0.5x, the 3D scene uses half the resolution."},
      "resolution_scale", "tf3_3d_scale",
      // 3D share like the game's own (1040 of 1280 = 81 %): 2x with 50 % = 3D 1280x720 (of 1600x900),
      // 2x with 60 % = 3D 1536x864 (of 1920x1080); 50 and 60 are tested tf3_3d_scale values.
      {{L"0.5x", "1", "50"}, {L"1x", "1", "0"}, {L"1600×900", "2", "50"}, {L"1920×1080", "2", "60"},
       {L"2x", "2", "0"}, {L"3x", "3", "0"}},
      1},
-    {L"Сглаживание",
-     L"FXAA сглаживает «лесенки» на краях почти бесплатно; сильное — мягче, но чуть размывает.",
+    {{L"Сглаживание", L"Anti-aliasing"},
+     {L"FXAA сглаживает «лесенки» на краях почти бесплатно; сильное — мягче, но чуть размывает.", L"FXAA smooths jagged edges at low cost. Strong FXAA is softer and can blur the image."},
      "swap_post_effect", nullptr,
-     {{L"Выкл", "\"none\""}, {L"FXAA", "\"fxaa\""}, {L"FXAA (сильное)", "\"fxaa_extreme\""}}, 0},
-    {L"Анизотропная фильтрация",
-     L"Чёткость текстур под углом (дорога, земля). «Как в игре» — это 2x.",
+     {{{L"Выкл", L"Off"}, "\"none\""}, {L"FXAA", "\"fxaa\""}, {{L"FXAA (сильное)", L"FXAA (strong)"}, "\"fxaa_extreme\""}}, 0},
+    {{L"Анизотропная фильтрация", L"Anisotropic filtering"},
+     {L"Чёткость текстур под углом (дорога, земля). «Как в игре» — это 2x.", L"Improves texture clarity at an angle, such as on roads. The game default is 2x."},
      "anisotropic_override", nullptr,
-     {{L"Как в игре", "-1"}, {L"4x", "3"}, {L"8x", "4"}, {L"16x", "5"}},
+     {{{L"Как в игре", L"Game default"}, "-1"}, {L"4x", "3"}, {L"8x", "4"}, {L"16x", "5"}},
      1},
-    {L"Пропорции",
-     L"«16:10 нативно» — игра рисует 1280×800 на весь экран без растяжения (обзор чуть выше): для "
-     L"Steam Deck и других экранов 16:10. На экранах 16:9 оставь «16:9».",
+    {{L"Пропорции", L"Aspect ratio"},
+     {L"«16:10 нативно» — игра рисует 1280×800 на весь экран без растяжения (обзор чуть выше): для "
+     L"Steam Deck и других экранов 16:10. На экранах 16:9 оставь «16:9».", L"Native 16:10 renders at 1280×800 without stretching and suits Steam Deck and other 16:10 displays. Select 16:9 for a 16:9 display."},
      "present_letterbox", "tf3_16_10",
-     {{L"16:9 с чёрными полосами", "true", "false"}, {L"16:10 нативно", "true", "true"}},
+     {{{L"16:9 с чёрными полосами", L"16:9 letterboxed"}, "true", "false"}, {{L"16:10 нативно", L"Native 16:10"}, "true", "true"}},
      0},
-    {L"Геймпад",
-     L"XInput меньше нагружает процессор под Proton (SDL будит игру каждые 3 мс, чтобы опросить "
-     L"геймпад). Если кнопки Дека не работают — выбери SDL.",
+    {{L"Геймпад", L"Controller"},
+     {L"XInput меньше нагружает процессор под Proton (SDL будит игру каждые 3 мс, чтобы опросить "
+     L"геймпад). Если кнопки Дека не работают — выбери SDL.", L"XInput uses less CPU under Proton. Try SDL if the Steam Deck controls do not respond."},
      "input_backend", nullptr,
-     {{L"XInput (рекомендуется)", "\"xinput\""}, {L"SDL", "\"sdl\""}}, 0},
-    {L"Клавиатура и мышь",
-     L"Управление с клавиатуры и мыши (мышь — камера). Геймпад работает всегда. Без клавиатуры "
-     L"держи выключенным: лишняя нагрузка на процессор.",
+     {{{L"XInput (рекомендуется)", L"XInput (recommended)"}, "\"xinput\""}, {L"SDL", "\"sdl\""}}, 0},
+    {{L"Клавиатура и мышь", L"Keyboard and mouse"},
+     {L"Управление с клавиатуры и мыши (мышь — камера). Геймпад работает всегда. Без клавиатуры "
+     L"держи выключенным: лишняя нагрузка на процессор.", L"Use the mouse for the camera and the keyboard for actions. The controller remains active. Turn this off if you only use a controller."},
      "mnk_mode", "mnk_mouse",
-     {{L"Выкл", "false"}, {L"Вкл", "true"}}, 0},
-    {L"Раскладка клавиатуры",
-     L"Какая клавиша за что отвечает: посмотреть и переназначить.",
+     {{{L"Выкл", L"Off"}, "false"}, {{L"Вкл", L"On"}, "true"}}, 0},
+    {{L"Раскладка клавиатуры", L"Keyboard bindings"},
+     {L"Какая клавиша за что отвечает: посмотреть и переназначить.", L"View or change key assignments."},
      nullptr, nullptr, {}, 0},
-    {L"Видеокарта",
-     L"Для ноутбуков с двумя видеокартами: «Высокая производительность» = дискретная (NVIDIA/AMD).",
+    {{L"Видеокарта", L"Graphics adapter"},
+     {L"Для ноутбуков с двумя видеокартами: «Высокая производительность» = дискретная (NVIDIA/AMD).", L"On laptops with two GPUs, High performance selects the discrete GPU."},
      nullptr, nullptr,
-     {{L"Выбор Windows", "0"}, {L"Энергосбережение", "1"}, {L"Высокая производительность", "2"}}, 2},
+     {{{L"Выбор Windows", L"Windows default"}, "0"}, {{L"Энергосбережение", L"Power saving"}, "1"}, {{L"Высокая производительность", L"High performance"}, "2"}}, 2},
 };
 
+bool IsLauncherLanguage(const Setting& s) { return s.key == kLauncherLanguageKey; }
 bool IsPageLink(const Setting& s) { return s.options.empty(); }
 bool IsGpuPreference(const Setting& s) { return !s.key && !s.options.empty(); }
 
@@ -117,36 +146,36 @@ bool IsGpuPreference(const Setting& s) { return !s.key && !s.options.empty(); }
 
 struct Bind {
   const char* name;  // keybind_<name>
-  const wchar_t* label;
+  LocalizedText label;
   const char* def;  // Fall of Cybertron style default
   std::string keys;
 };
 
 std::vector<Bind> g_binds = {
-    {"lstick_up", L"Вперёд", "W"},
-    {"lstick_down", L"Назад", "S"},
-    {"lstick_left", L"Влево", "A"},
-    {"lstick_right", L"Вправо", "D"},
-    {"a", L"Прыжок (A)", "Space"},
-    {"lstick_press", L"Трансформация (L3)", "F"},
-    {"right_trigger", L"Огонь (RT)", "LMB"},
-    {"left_trigger", L"Прицел / машина (LT)", "RMB"},
-    {"rstick_press", L"Ближний бой (R3)", "MMB,V"},
-    {"x", L"Действие / перезарядка (X)", "E,R"},
-    {"b", L"Граната / назад (B)", "G,Backspace"},
-    {"y", L"Смена оружия (Y)", "X"},
-    {"left_shoulder", L"Способность / захват (LB)", "Q"},
-    {"right_shoulder", L"Способность / рывок (RB)", "CapsLock,Z"},
-    {"back", L"Задачи (Back)", "T,Tab"},
-    {"start", L"Пауза / меню (Start)", "Escape,Return"},
-    {"dpad_up", L"Крестовина: вверх", "1"},
-    {"dpad_right", L"Крестовина: вправо", "2"},
-    {"dpad_down", L"Крестовина: вниз", "3"},
-    {"dpad_left", L"Крестовина: влево", "4"},
-    {"rstick_up", L"Камера вверх", "Up"},
-    {"rstick_down", L"Камера вниз", "Down"},
-    {"rstick_left", L"Камера влево", "Left"},
-    {"rstick_right", L"Камера вправо", "Right"},
+    {"lstick_up", {L"Вперёд", L"Move forward"}, "W"},
+    {"lstick_down", {L"Назад", L"Move backward"}, "S"},
+    {"lstick_left", {L"Влево", L"Move left"}, "A"},
+    {"lstick_right", {L"Вправо", L"Move right"}, "D"},
+    {"a", {L"Прыжок (A)", L"Jump (A)"}, "Space"},
+    {"lstick_press", {L"Трансформация (L3)", L"Transform (L3)"}, "F"},
+    {"right_trigger", {L"Огонь (RT)", L"Fire (RT)"}, "LMB"},
+    {"left_trigger", {L"Прицел / машина (LT)", L"Aim / vehicle (LT)"}, "RMB"},
+    {"rstick_press", {L"Ближний бой (R3)", L"Melee (R3)"}, "MMB,V"},
+    {"x", {L"Действие / перезарядка (X)", L"Interact / reload (X)"}, "E,R"},
+    {"b", {L"Граната / назад (B)", L"Grenade / back (B)"}, "G,Backspace"},
+    {"y", {L"Смена оружия (Y)", L"Switch weapon (Y)"}, "X"},
+    {"left_shoulder", {L"Способность / захват (LB)", L"Ability / grab (LB)"}, "Q"},
+    {"right_shoulder", {L"Способность / рывок (RB)", L"Ability / dash (RB)"}, "CapsLock,Z"},
+    {"back", {L"Задачи (Back)", L"Objectives (Back)"}, "T,Tab"},
+    {"start", {L"Пауза / меню (Start)", L"Pause / menu (Start)"}, "Escape,Return"},
+    {"dpad_up", {L"Крестовина: вверх", L"D-pad up"}, "1"},
+    {"dpad_right", {L"Крестовина: вправо", L"D-pad right"}, "2"},
+    {"dpad_down", {L"Крестовина: вниз", L"D-pad down"}, "3"},
+    {"dpad_left", {L"Крестовина: влево", L"D-pad left"}, "4"},
+    {"rstick_up", {L"Камера вверх", L"Camera up"}, "Up"},
+    {"rstick_down", {L"Камера вниз", L"Camera down"}, "Down"},
+    {"rstick_left", {L"Камера влево", L"Camera left"}, "Left"},
+    {"rstick_right", {L"Камера вправо", L"Camera right"}, "Right"},
 };
 
 const char* const kSensitivities[] = {"0.5", "0.75", "1.0", "1.25", "1.5", "1.75", "2.0", "2.5", "3.0"};
@@ -206,16 +235,16 @@ std::wstring Widen(const std::string& s) { return std::wstring(s.begin(), s.end(
 
 // Key name as shown to the player.
 std::wstring DisplayKey(const std::string& name) {
-  static const struct { const char* name; const wchar_t* text; } kNames[] = {
-      {"LMB", L"ЛКМ"}, {"RMB", L"ПКМ"}, {"MMB", L"Колесо"}, {"Space", L"Пробел"},
+  static const struct { const char* name; LocalizedText text; } kNames[] = {
+      {"LMB", {L"ЛКМ", L"LMB"}}, {"RMB", {L"ПКМ", L"RMB"}}, {"MMB", {L"Колесо", L"MMB"}}, {"Space", {L"Пробел", L"Space"}},
       {"Return", L"Enter"}, {"Escape", L"Esc"}, {"CapsLock", L"Caps Lock"},
-      {"Up", L"Стрелка вверх"}, {"Down", L"Стрелка вниз"}, {"Left", L"Стрелка влево"},
-      {"Right", L"Стрелка вправо"}, {"Backtick", L"`"}, {"Semicolon", L";"}, {"Quote", L"'"},
+      {"Up", {L"Стрелка вверх", L"Up arrow"}}, {"Down", {L"Стрелка вниз", L"Down arrow"}}, {"Left", {L"Стрелка влево", L"Left arrow"}},
+      {"Right", {L"Стрелка вправо", L"Right arrow"}}, {"Backtick", L"`"}, {"Semicolon", L";"}, {"Quote", L"'"},
       {"Comma", L","}, {"Period", L"."}, {"Slash", L"/"}, {"Backslash", L"\\"},
       {"LBracket", L"["}, {"RBracket", L"]"}, {"Minus", L"-"}, {"Plus", L"="},
   };
   for (const auto& n : kNames) {
-    if (name == n.name) return n.text;
+    if (name == n.name) return n.text.Get();
   }
   return Widen(name);
 }
@@ -393,6 +422,26 @@ void WriteGpuPreference(const fs::path& exe, int pref) {
 }
 
 fs::path ConfigPath() { return g_dir / L"foobar.toml"; }
+fs::path LauncherPreferencesPath() { return g_dir / L"TF3Launcher.ini"; }
+
+void LoadLauncherLanguage() {
+  wchar_t language[16]{};
+  GetPrivateProfileStringW(L"Launcher", L"Language", L"", language,
+                           DWORD(std::size(language)), LauncherPreferencesPath().c_str());
+  if (wcscmp(language, L"en") == 0) {
+    g_english = true;
+  } else if (wcscmp(language, L"ru") == 0) {
+    g_english = false;
+  } else {
+    g_english = PRIMARYLANGID(GetUserDefaultUILanguage()) != LANG_RUSSIAN;
+  }
+}
+
+bool SaveLauncherLanguage() {
+  return WritePrivateProfileStringW(L"Launcher", L"Language", g_english ? L"en" : L"ru",
+                                    LauncherPreferencesPath().c_str()) != FALSE;
+}
+
 fs::path GameExe() { return g_dir / L"foobar.exe"; }
 
 // Same rule as TF3_ConfigureFrameRate in the game (src/tf3_patches.cpp): the highest rate <= 60
@@ -434,6 +483,10 @@ void LoadSettings() {
   cfg.Load(ConfigPath());
   for (auto& s : g_settings) {
     s.cur = s.def;
+    if (IsLauncherLanguage(s)) {
+      s.cur = g_english ? kEnglish : kRussian;
+      continue;
+    }
     if (IsPageLink(s)) continue;
     if (IsGpuPreference(s)) {
       s.visible = !g_wine;  // Windows hybrid-GPU setting; meaningless under Proton
@@ -508,7 +561,7 @@ bool SaveSettings() {
   }
   for (const auto& kv : kForced) cfg.Set(kv[0], kv[1]);
   for (const auto& s : g_settings) {
-    if (!s.visible || IsPageLink(s)) continue;
+    if (!s.visible || IsPageLink(s) || IsLauncherLanguage(s)) continue;
     const Option& o = s.options[s.cur];
     if (IsGpuPreference(s)) {
       WriteGpuPreference(GameExe(), atoi(o.value));
@@ -783,7 +836,7 @@ void ValueWithArrows(HDC dc, RECT value, const std::wstring& text, bool hi, HFON
 // «Пропорции» row (the game renders 1280x720, or 1280x800 with tf3_16_10).
 std::wstring ChoiceText(const Setting& s) {
   const Option& o = s.options[s.cur];
-  if (!s.key || std::string(s.key) != "resolution_scale") return o.text;
+  if (!s.key || std::string(s.key) != "resolution_scale") return o.text.Get();
   int height = 720;
   for (const auto& p : g_settings) {
     if (p.key2 && std::string(p.key2) == "tf3_16_10" && p.options[p.cur].value2 &&
@@ -795,7 +848,7 @@ std::wstring ChoiceText(const Setting& s) {
   const int scale3d = o.value2 ? atoi(o.value2) : 0;
   auto size = [](int w, int h) { return std::to_wstring(w) + L"×" + std::to_wstring(h); };
   if (k == 1 && scale3d == 50) {  // half the 3D through tf3_3d_scale, menus 1x
-    return L"0.5x — 3D " + size(640, height / 2) + L", меню чёткое";
+    return L"0.5x — 3D " + size(640, height / 2) + Tr(L", меню чёткое", L", full-res menus");
   }
   if (k == 2 && scale3d > 0) {
     // Named after the screen the 3D share fits (the game draws 3D at ~80 % of its resolution):
@@ -804,14 +857,14 @@ std::wstring ChoiceText(const Setting& s) {
     return size(w, w * height / 1280) + L" (3D " + size(2 * 1280 * scale3d / 100, 2 * height * scale3d / 100) + L")";
   }
   std::wstring text = size(1280 * k, height * k);
-  if (k == 1) text += L" (как на Xbox)";
+  if (k == 1) text += Tr(L" (как на Xbox)", L" (Xbox resolution)");
   if (k == 2) text += L" (2x)";
   if (k == 3) text += L" (4K)";
   return text;
 }
 
 void PaintMain(HDC dc) {
-  Header(dc, L"Настройки графики и запуска", true);
+  Header(dc, Tr(L"Настройки графики и запуска", L"Graphics and launch settings"), true);
   const auto nav = MainNav();
   const int focused = FocusedItem();
   for (int n = 0; n < int(nav.size()) - kButtons; ++n) {
@@ -822,10 +875,10 @@ void PaintMain(HDC dc) {
     if (hi) Fill(dc, {r.left, r.top, r.left + LONG(5 * g_scale), r.bottom}, kAccent);
     RECT label = r;
     label.left += LONG(20 * g_scale);
-    Text(dc, s.label, label, g_font_row, kText, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
+    Text(dc, s.label.Get(), label, g_font_row, kText, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
     RECT value = {LONG(kValueX0 * g_scale), r.top, r.right - LONG(12 * g_scale), r.bottom};
     if (IsPageLink(s)) {
-      Text(dc, L"Настроить  ›", value, g_font_row, hi ? kAccent : kValue,
+      Text(dc, Tr(L"Настроить  ›", L"Configure  ›"), value, g_font_row, hi ? kAccent : kValue,
            DT_RIGHT | DT_SINGLELINE | DT_VCENTER);
     } else {
       ValueWithArrows(dc, value, ChoiceText(s), hi, g_font_row);
@@ -836,25 +889,25 @@ void PaintMain(HDC dc) {
   std::wstring hint = g_message;
   if (hint.empty()) {
     if (focused >= 0) {
-      hint = g_settings[focused].hint;
+      hint = g_settings[focused].hint.Get();
     } else if (focused == kPlay) {
-      hint = L"Сохранить настройки и запустить игру.";
+      hint = Tr(L"Сохранить настройки и запустить игру.", L"Save game settings and launch the game.");
     } else {
-      hint = L"Выйти без запуска (изменения не сохраняются).";
+      hint = Tr(L"Выйти без запуска (изменения не сохраняются).", L"Exit without saving changes to the game settings.");
     }
   }
   Text(dc, hint, Scaled(44, hint_top, 956, hint_top + 56), g_font_hint,
        g_message.empty() ? kMuted : kAccent, DT_LEFT | DT_WORDBREAK);
 
-  Button(dc, PlayRect(), L"ИГРАТЬ", focused == kPlay);
-  Button(dc, ExitRect(), L"Выход", focused == kExit);
+  Button(dc, PlayRect(), Tr(L"ИГРАТЬ", L"PLAY"), focused == kPlay);
+  Button(dc, ExitRect(), Tr(L"Выход", L"Exit"), focused == kExit);
   const int y = ButtonsTop();
-  Text(dc, L"Геймпад: A — изменить / играть, B — выход\nКлавиатура: стрелки, Enter, Esc",
+  Text(dc, Tr(L"Геймпад: A — изменить / играть, B — выход\nКлавиатура: стрелки, Enter, Esc", L"Controller  A to change or play, B to exit\nKeyboard  Arrow keys, Enter, Esc"),
        Scaled(44, y - 2, 384, y + 52), g_font_hint, kMuted, DT_LEFT | DT_WORDBREAK);
 }
 
 void PaintKeys(HDC dc) {
-  Header(dc, L"Раскладка клавиатуры и мыши (работает, когда включено «Клавиатура и мышь»)", false);
+  Header(dc, Tr(L"Раскладка клавиатуры и мыши (работает, когда включено «Клавиатура и мышь»)", L"Keyboard and mouse bindings"), false);
   for (int i = 0; i < kKeysItems; ++i) {
     const bool hi = g_keys_focus == i;
     RECT r = KeyRect(i);
@@ -866,13 +919,13 @@ void PaintKeys(HDC dc) {
     value.left = r.left + LONG(240 * g_scale);
     value.right -= LONG(10 * g_scale);
     if (i == 0) {
-      Text(dc, L"Чувствительность мыши", label, g_font_small, kText, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
+      Text(dc, Tr(L"Чувствительность мыши", L"Mouse sensitivity"), label, g_font_small, kText, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
       ValueWithArrows(dc, value, Widen(kSensitivities[g_sensitivity]), hi, g_font_small);
       continue;
     }
     const Bind& b = g_binds[i - 1];
-    Text(dc, b.label, label, g_font_small, kText, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
-    const std::wstring keys = hi && g_capture ? L"нажми клавишу…" : DisplayKeys(b.keys);
+    Text(dc, b.label.Get(), label, g_font_small, kText, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
+    const std::wstring keys = hi && g_capture ? Tr(L"нажми клавишу…", L"Press a key…") : DisplayKeys(b.keys);
     Text(dc, keys, value, g_font_small, hi ? (g_capture ? kAccent : kText) : kValue,
          DT_RIGHT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
   }
@@ -880,24 +933,24 @@ void PaintKeys(HDC dc) {
   std::wstring hint = g_message;
   if (hint.empty()) {
     if (g_capture) {
-      hint = L"Нажми клавишу или кнопку мыши для «" + std::wstring(g_binds[g_keys_focus - 1].label) +
-             L"». Esc или B — отмена.";
+      hint = Tr(L"Нажми клавишу или кнопку мыши для «", L"Press a key or mouse button for “") + std::wstring(g_binds[g_keys_focus - 1].label.Get()) +
+             Tr(L"». Esc или B — отмена.", L"”. Press Esc or B to cancel.");
     } else if (g_keys_focus == kKeysReset) {
-      hint = L"Вернуть раскладку по умолчанию (в стиле Transformers: Fall of Cybertron).";
+      hint = Tr(L"Вернуть раскладку по умолчанию (в стиле Transformers: Fall of Cybertron).", L"Restore the default bindings based on Transformers: Fall of Cybertron.");
     } else if (g_keys_focus == kKeysDone) {
-      hint = L"Вернуться к настройкам. Раскладка сохранится при нажатии «ИГРАТЬ».";
+      hint = Tr(L"Вернуться к настройкам. Раскладка сохранится при нажатии «ИГРАТЬ».", L"Return to settings. Press PLAY to save your bindings.");
     } else if (g_keys_focus == 0) {
-      hint = L"Скорость поворота камеры мышью.";
+      hint = Tr(L"Скорость поворота камеры мышью.", L"Adjust how fast the mouse turns the camera.");
     } else {
-      hint = L"Enter / A — назначить клавишу (заменит текущие). Занятая клавиша снимается с другого "
-             L"действия. F3, F4, F7 и ` заняты меню игры; Shift, Ctrl и Alt назначить нельзя.";
+      hint = Tr(L"Enter / A — назначить клавишу (заменит текущие). Занятая клавиша снимается с другого "
+             L"действия. F3, F4, F7 и ` заняты меню игры; Shift, Ctrl и Alt назначить нельзя.", L"Press Enter or A to replace a binding. A key assigned elsewhere moves to the new action. F3, F4, F7 and ` are reserved. Shift, Ctrl and Alt are unavailable.");
     }
   }
   const int top = kKeysTop + kKeysPerColumn * kKeysRowH + 2;
   Text(dc, hint, Scaled(44, top, 956, top + 44), g_font_hint, g_message.empty() ? kMuted : kAccent,
        DT_LEFT | DT_WORDBREAK);
-  Button(dc, KeysResetRect(), L"По умолчанию", g_keys_focus == kKeysReset);
-  Button(dc, KeysDoneRect(), L"Готово", g_keys_focus == kKeysDone);
+  Button(dc, KeysResetRect(), Tr(L"По умолчанию", L"Reset defaults"), g_keys_focus == kKeysReset);
+  Button(dc, KeysDoneRect(), Tr(L"Готово", L"Done"), g_keys_focus == kKeysDone);
 }
 
 void Redraw() { InvalidateRect(g_hwnd, nullptr, FALSE); }
@@ -937,6 +990,13 @@ void ChangeMain(int delta) {
   }
   const int n = int(s.options.size());
   s.cur = ((s.cur + delta) % n + n) % n;
+  if (IsLauncherLanguage(s)) {
+    g_english = s.cur == kEnglish;
+    SetWindowTextW(g_hwnd, LauncherTitle());
+    if (!SaveLauncherLanguage()) {
+      g_message = Tr(L"Не удалось сохранить язык лаунчера.", L"Could not save the launcher language.");
+    }
+  }
   Redraw();
 }
 
@@ -1008,7 +1068,7 @@ void DoKeys(Action a) {
       if (f == kKeysReset) {
         for (auto& b : g_binds) b.keys = b.def;
         g_sensitivity = kSensitivityDefault;
-        g_message = L"Раскладка сброшена по умолчанию.";
+        g_message = Tr(L"Раскладка сброшена по умолчанию.", L"Default bindings restored.");
       } else if (f == 0) {
         g_sensitivity = (g_sensitivity + 1) % kSensitivityCount;
       } else {
@@ -1036,11 +1096,11 @@ void AssignKey(UINT vk) {
   }
   const std::string name = KeyName(vk);
   if (vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU || vk == VK_LWIN || vk == VK_RWIN) {
-    g_message = L"Shift, Ctrl, Alt и Win назначить нельзя: рантайм использует их как модификаторы.";
+    g_message = Tr(L"Shift, Ctrl, Alt и Win назначить нельзя: рантайм использует их как модификаторы.", L"Shift, Ctrl, Alt and Win are reserved for use as modifiers.");
   } else if (name == "F3" || name == "F4" || name == "F7" || name == "Backtick") {
-    g_message = L"F3, F4, F7 и ` заняты меню игры (отладка, настройки, достижения, консоль).";
+    g_message = Tr(L"F3, F4, F7 и ` заняты меню игры (отладка, настройки, достижения, консоль).", L"F3, F4, F7 and ` are reserved for in-game menus.");
   } else if (name.empty()) {
-    g_message = L"Эту клавишу игра не поддерживает, выбери другую.";
+    g_message = Tr(L"Эту клавишу игра не поддерживает, выбери другую.", L"The game does not support this key. Choose another.");
   } else {
     Bind& target = g_binds[g_keys_focus - 1];
     std::wstring moved;
@@ -1053,10 +1113,10 @@ void AssignKey(UINT vk) {
       std::string joined;
       for (const auto& k : keys) joined += (joined.empty() ? "" : ",") + k;
       b.keys = joined;
-      moved = b.label;
+      moved = b.label.Get();
     }
     target.keys = name;
-    if (!moved.empty()) g_message = DisplayKey(name) + L" снята с действия «" + moved + L"».";
+    if (!moved.empty()) g_message = DisplayKey(name) + Tr(L" снята с действия «", L" was removed from “") + moved + Tr(L"».", L"”.");
   }
   Redraw();
 }
@@ -1301,8 +1361,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
   wchar_t self[MAX_PATH * 4];
   GetModuleFileNameW(nullptr, self, DWORD(std::size(self)));
   g_dir = fs::path(self).parent_path();
+  LoadLauncherLanguage();
   if (!fs::exists(GameExe())) {
-    MessageBoxW(nullptr, L"foobar.exe не найден рядом с лаунчером.", L"TF3 Launcher", MB_ICONERROR);
+    MessageBoxW(nullptr, Tr(L"foobar.exe не найден рядом с лаунчером.", L"Place foobar.exe in the same folder as the launcher."), L"TF3 Launcher", MB_ICONERROR);
     return 1;
   }
   LoadSettings();
@@ -1349,7 +1410,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     r.right = r.left + w;
     r.bottom = r.top + h;
   }
-  g_hwnd = CreateWindowExW(0, wc.lpszClassName, L"Transformers: Dark of the Moon — запуск", style,
+  g_hwnd = CreateWindowExW(0, wc.lpszClassName, LauncherTitle(), style,
                            r.left, r.top, r.right - r.left, r.bottom - r.top, nullptr, nullptr,
                            inst, nullptr);
   UpdateScale();
@@ -1365,14 +1426,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
   if (!g_launch) return 0;
 
   if (!SaveSettings()) {
-    MessageBoxW(nullptr, L"Не удалось записать foobar.toml.", L"TF3 Launcher", MB_ICONWARNING);
+    MessageBoxW(nullptr, Tr(L"Не удалось записать foobar.toml.", L"Could not save foobar.toml."), L"TF3 Launcher", MB_ICONWARNING);
   }
   std::wstring cmd = L"\"" + GameExe().wstring() + L"\"" + PassThroughArgs();
   STARTUPINFOW si = {sizeof(si)};
   PROCESS_INFORMATION pi = {};
   if (!CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr,
                       g_dir.c_str(), &si, &pi)) {
-    MessageBoxW(nullptr, L"Не удалось запустить foobar.exe.", L"TF3 Launcher", MB_ICONERROR);
+    MessageBoxW(nullptr, Tr(L"Не удалось запустить foobar.exe.", L"Could not start foobar.exe."), L"TF3 Launcher", MB_ICONERROR);
     return 1;
   }
   // Stay alive (hidden) while the game runs, so Steam sees the game as running.
